@@ -98,7 +98,7 @@ function spark(c, x, y, t, col = '#fff3b8') {
 
 /* ---------- Zustand ---------- */
 let S = null, idx = 0, clock = 0, cut = true, dlg = null, trans = false, running = false, shake = 0;
-let glasses = false, held = null, tap = null, bumpAt = 0, parts = [];
+let glasses = false, held = null, heldAt = 0, tap = null, bumpAt = 0, parts = [];
 const P = { x: 0, y: 0, px: 0, py: 0, mv: null, dir: 'down', steps: 0, inv: 0 };
 const C = { x: 0, y: 0, px: 0, py: 0, mv: null, show: false, follow: true };
 const place = (e, x, y) => { e.x = e.px = x; e.y = e.py = y; e.mv = null; };
@@ -145,7 +145,7 @@ $('dialog').addEventListener('click', tapDialog);
 /* ---------- HUD ---------- */
 function slots(n) {
   [...$('slots').children].forEach((e, i) => { e.classList.toggle('on', i < n); if (i < n) e.dataset.n = CODE[i]; else delete e.dataset.n; });
-  $('slots').setAttribute('aria-label', `Gefundene Ziffern: ${n} von 4`);
+  $('slots').setAttribute('aria-label', `Gefundene Ziffern: ${n} von ${CODE.length}`);
 }
 function hearts(n) { $('hearts').hidden = n == null; if (n != null) { $('hearts').textContent = '♥'.repeat(n) + '♡'.repeat(3 - n); $('hearts').setAttribute('aria-label', `${n} von 3 Leben`); } }
 
@@ -154,7 +154,7 @@ async function go(i, silent) {
   trans = true; cut = true; clearInput(); $('fade').classList.add('on');
   await new Promise(r => setTimeout(r, 300));
   idx = i; S = ROOMS[i](); S.timers = []; parts = []; P.inv = 0; C.follow = true; C.show = i > 0;
-  $('reset').hidden = i !== 1; hearts(i === 4 ? 3 : null); slots(Math.max(0, i - 1));
+  $('reset').hidden = i !== 1; hearts(i === 4 ? 3 : null); slots(i);
   if (i > 0) glasses = true;
   cv.classList.toggle('blur', !glasses);
   place(P, ...S.start); P.dir = 'up'; place(C, S.start[0] + 1, S.start[1]);
@@ -165,9 +165,9 @@ async function go(i, silent) {
 }
 async function digitFound(n, ...lines) {
   cut = true; clearInput(); sfx.digit(); burst(P.x, P.y, ['#f2c14e', '#fff3b8', '#d97757'], 24);
-  S.digit = null; slots(n); save(n + 1); await wait(.8);
+  S.digit = null; slots(n + 1); if (n) save(n + 1); await wait(.8);
   await say(...lines);
-  if (n === 4) finale(); else go(n + 1);
+  if (n === 0) { goal('Lauf gegen den PC'); cut = false; } else if (n === 4) finale(); else go(n + 1);
 }
 function drawDigit(d) {
   const y = d.y * T + Math.round(Math.sin(clock * 4) * 2);
@@ -200,15 +200,16 @@ function roomHome() {
       if (specs && x === specs.x && y === specs.y) {
         cut = true; specs = null; glasses = true; cv.classList.remove('blur'); sfx.digit(); P.dir = 'down'; await wait(.9);
         await say(['f', 'Full HD! Moment, da steht ja ein Geschenk. Mit Zahlenschloss?'],
-          ['c', 'Und der Code ist weg. Der Wichtel-Bug hat alle vier Ziffern in deinen PC verschleppt!'],
-          ['c', 'Lauf gegen den PC. Ich kenne den Weg. Größtenteils.']);
-        goal('Lauf gegen den PC'); cut = false;
+          ['c', 'Und der Code ist weg. Der Wichtel-Bug hat die fünf Ziffern in deinen PC verschleppt!'],
+          ['c', 'Moment. Da vorn beim Regal blinkt was. Eine hat er auf der Flucht verloren!']);
+        this.digit = { x: 2, y: 3, n: CODE[0] }; sfx.pick(); goal('Hol dir die Ziffer beim Regal'); cut = false;
       }
     },
     async bump(x, y) {
       const k = solid[[x, y]];
       if (k === 'pc') {
         if (!glasses) return talk(['f', 'Ohne Brille ist das nur ein leuchtender Fleck.']);
+        if (this.digit) return talk(['c', 'Gleich! Erst die Ziffer beim Regal.']);
         cut = true; sfx.good(); burst(4, 2, ['#8fe3b0', '#fff', '#3a7ca5'], 26); await wait(.5); save(1); go(1);
       } else if (k === 'gift') talk(glasses ? ['f', 'Zu. Schütteln bringt auch nichts.'] : ['f', 'Etwas Rotes. Eckig. Verdächtig.']);
       else if (k === 'shelf') talk(['f', 'Kabel, Kabel und ein Adapter für Kabel. Wegwerfen? Niemals.']);
@@ -247,7 +248,7 @@ function roomBoard() {
   const boxAt = (x, y) => boxes.find(b => b.x === x && b.y === y), onGoal = b => goals.some(g => g[0] === b.x && g[1] === b.y);
   let solved = false, warned = false;
   return {
-    start: [4, 9], goal: 'Schiebe beide RAM-Blöcke auf die Slots', boxes,
+    start: [4, 9], goal: 'RAM-Blöcke auf die Slots schieben', boxes,
     intro: () => say(['c', 'Dein Mainboard! Der Bug hat zwei RAM-Blöcke rausgerissen.'], ['c', 'Schieb sie auf die leuchtenden Slots. Ziehen geht nicht. Festgefahren? Oben auf ↺ tippen.']),
     can(x, y, dx, dy) {
       if (at(x, y) === '#') return false;
@@ -260,7 +261,7 @@ function roomBoard() {
       if (boxes.every(onGoal)) {
         solved = true; cut = true; await wait(.5);
         await say(['c', 'Bootet wieder! Und schau, was hinter dem RAM klemmte.']);
-        const spot = [[4, 9], [4, 8], [2, 8]].find(s => s[0] !== P.x || s[1] !== P.y); this.digit = { x: spot[0], y: spot[1], n: CODE[0] }; sfx.pick(); goal('Hol dir die Ziffer'); cut = false; return;
+        const spot = [[4, 9], [4, 8], [2, 8]].find(s => s[0] !== P.x || s[1] !== P.y); this.digit = { x: spot[0], y: spot[1], n: CODE[1] }; sfx.pick(); goal('Hol dir die Ziffer'); cut = false; return;
       }
       const w = (x, y) => at(x, y) === '#';
       if (!warned && !onGoal(b) && (w(b.x - 1, b.y) || w(b.x + 1, b.y)) && (w(b.x, b.y - 1) || w(b.x, b.y + 1))) {
@@ -292,7 +293,7 @@ function roomFire() {
   const safe = [10, 9, 6, 3, 0]; let last = 9, slow = 1, hits = 0;
   const each = (l, f) => { const L = l.gap * 3; for (let i = 0; i < 3; i++) f(((l.o + i * l.gap) % L + L) % L - 2.5); };
   return {
-    start: [4, 10], goal: 'Durch die Firewall nach oben', digit: { x: 4, y: 0, n: CODE[1] }, ride: true, lanes, each,
+    start: [4, 10], goal: 'Durch die Firewall nach oben', digit: { x: 4, y: 0, n: CODE[2] }, ride: true, lanes, each,
     setup() { C.follow = false; },
     intro: () => say(['c', 'Die Firewall. Zuletzt gewartet: nie. Ich setz mich auf deinen Kopf, da ist es sicherer.'], ['c', 'Weich den Feuerpaketen aus. Auf den grauen Streifen kannst du durchatmen.']),
     can: () => true,
@@ -356,7 +357,7 @@ function roomServer() {
       open = false; cut = true; await wait(.3); lit = -1; sfx.good(); burst(P.x, P.y, ['#8fe3b0', '#fff']); round++; await wait(.4);
       if (round < 3) { do seq = make(lens[round]); while (seq[0] === i); return this.show(); }
       await say(['c', 'Zugriff gewährt! Das Passwort war übrigens „passwort“.']);
-      this.digit = { x: 4, y: 6, n: CODE[2] }; if (P.x === 4 && P.y === 6) this.digit.y = 5;
+      this.digit = { x: 4, y: 6, n: CODE[3] }; if (P.x === 4 && P.y === 6) this.digit.y = 5;
       sfx.pick(); C.follow = true; goal('Hol dir die Ziffer'); cut = false;
     },
     draw(c, t) {
@@ -425,7 +426,7 @@ function roomBoss() {
       on = false; cut = true; clearInput(); drops.length = 0; patch = null; hearts(null); goal('Besiegt!');
       await wait(.5); await say(['b', 'Na gut … wird im nächsten Update behoben.']);
       dead = .01; sfx.digit(); for (let i = 0; i < 4; i++) { burst(bx + rnd(0, 2), rnd(0, 2), ['#7d4fc4', '#ffd94f', '#fff'], 14); await wait(.18); }
-      const x = P.x === 4 && P.y === 6 ? 5 : 4; this.digit = { x, y: 6, n: CODE[3] }; goal('Hol dir die letzte Ziffer'); cut = false;
+      const x = P.x === 4 && P.y === 6 ? 5 : 4; this.digit = { x, y: 6, n: CODE[4] }; goal('Hol dir die letzte Ziffer'); cut = false;
     },
     draw(c, t) {
       box(c, '#1a1230', 0, 0, 144, 176);
@@ -446,7 +447,7 @@ const ROOMS = [roomHome, roomBoard, roomFire, roomServer, roomBoss];
 /* ---------- Eingabe ---------- */
 const padEl = $('pad');
 function setHeld(d) {
-  if (d === held) return; held = d; if (d) tap = d;
+  if (d === held) return; held = d; heldAt = performance.now(); if (d) tap = d;
   for (const [k, n] of [['up', 'u'], ['down', 'd'], ['left', 'l'], ['right', 'r']]) padEl.querySelector('.' + n).classList.toggle('on', d === k);
 }
 function clearInput() { setHeld(null); tap = null; }
@@ -472,7 +473,8 @@ for (const ev of ['contextmenu', 'gesturestart', 'dblclick']) document.addEventL
 
 /* ---------- Spielschleife ---------- */
 function tryMove() {
-  const d = held || tap; if (!d) return; tap = null;
+  /* Ein Tipp = ein Schritt. Erst längeres Halten läuft weiter. */
+  const d = tap || (performance.now() - heldAt > 240 ? held : null); if (!d) return; tap = null;
   const [dx, dy] = DIRS[d], x = P.x + dx, y = P.y + dy; P.dir = d;
   const inside = x >= 0 && x < W && y >= 0 && y < H;
   if (inside && S.can(x, y, dx, dy)) {
@@ -487,11 +489,11 @@ function update(dt) {
   tween(C, dt); (S.boxes || []).forEach(b => tween(b, dt));
   if (tween(P, dt) && !cut) {
     if (S.digit && S.digit.x === P.x && S.digit.y === P.y) {
-      digitFound(idx, ...[null,
-        [['f', 'Ziffer Nummer eins! Und mein PC hat wieder RAM.'], ['c', 'Weiter, bevor ein Browser ihn auffrisst.']],
-        [['f', 'Durch! Riecht hier was angebrannt?'], ['c', 'Nur mein Hut. Halbzeit!']],
-        [['f', 'Drei von vier. Fehlt nur noch …'], ['c', 'Er. Und er hat dich gehört.']],
-        [['f', 'Alle vier! Ab zum Schloss.'], ['c', 'Gutes Team, Fabi. Ich hab eigentlich nur geworfen.']]][idx]);
+      digitFound(idx, ...[[['f', 'Ziffer Nummer eins! Und die anderen?'], ['c', 'In deinem PC. Lauf dagegen, ich kenne den Weg. Größtenteils.']],
+        [['f', 'Nummer zwei! Und mein PC hat wieder RAM.'], ['c', 'Weiter, bevor ein Browser ihn auffrisst.']],
+        [['f', 'Durch! Riecht hier was angebrannt?'], ['c', 'Nur mein Hut. Drei von fünf!']],
+        [['f', 'Vier von fünf. Fehlt nur noch …'], ['c', 'Er. Und er hat dich gehört.']],
+        [['f', 'Alle fünf! Ab zum Schloss.'], ['c', 'Gutes Team, Fabi. Ich hab eigentlich nur geworfen.']]][idx]);
       return;
     }
     if (S.step) S.step(P.x, P.y);
@@ -539,8 +541,8 @@ function finale(quick) {
   else {
     let n = 0, k = 0; const iv = setInterval(() => {
       cells.forEach((b, i) => { b.textContent = i < n ? CODE[i] : rnd(0, 9); });
-      if (++k % 9 === 0 && n < 4) { n++; beep(500 + n * 120, .1); }
-      if (n === 4) { clearInterval(iv); cells.forEach((b, i) => b.textContent = CODE[i]); open = true; sfx.win(); }
+      if (++k % 9 === 0 && n < CODE.length) { n++; beep(500 + n * 120, .1); }
+      if (n === CODE.length) { clearInterval(iv); cells.forEach((b, i) => b.textContent = CODE[i]); open = true; sfx.win(); }
     }, 70);
   }
   const cc = $('confetti'), f = cc.getContext('2d'); cc.width = innerWidth; cc.height = innerHeight;
