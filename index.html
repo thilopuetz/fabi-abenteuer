@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#14231f">
+<title>Fabi und das verschlossene Geschenk</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath fill='%23d97757' d='M2 3h10v3h1v2h-1v2h-1v2h-1v-2H9v2H8v-2H6v2H5v-2H4v2H3v-2H2V8H1V6h1z'/%3E%3Cpath d='M4 5h1v2H4zM9 5h1v2H9z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app">
+  <header id="hud">
+    <div id="slots" role="img" aria-label="Gefundene Ziffern: 0 von 4"><i></i><i></i><i></i><i></i></div>
+    <div id="hearts" hidden></div>
+    <button id="reset" hidden>↺ Neu</button>
+    <button id="mute" aria-label="Ton ausschalten">♪</button>
+  </header>
+  <p id="goal"></p>
+  <div id="stage"><canvas id="game"></canvas></div>
+  <div id="controls">
+    <div id="pad" aria-hidden="true"><b class="u"></b><b class="l"></b><b class="m"></b><b class="r"></b><b class="d"></b></div>
+  </div>
+  <button id="dialog" hidden>
+    <canvas id="face" width="16" height="16"></canvas>
+    <span id="who"></span><span id="text"></span><span id="next" aria-hidden="true">▼</span>
+  </button>
+  <div id="fade"></div>
+</main>
+
+<section id="title" class="screen">
+  <canvas id="hero" width="72" height="40"></canvas>
+  <h1>Fabi <small>und das verschlossene Geschenk</small></h1>
+  <p>Vier Ziffern. Ein Schloss. Ein Käfer mit schlechten Manieren.</p>
+  <button id="start" class="big">Start</button>
+  <button id="again" class="quiet" hidden>Von vorn anfangen</button>
+</section>
+
+<section id="end" class="screen" hidden>
+  <canvas id="confetti"></canvas>
+  <canvas id="gift" width="64" height="48"></canvas>
+  <h2>Frohe Weihnachten, Fabi!</h2>
+  <p>Dein Code für das Schloss:</p>
+  <div id="code"></div>
+  <p id="bye">Claw'd sagt: Los, mach auf! Ich will auch gucken.</p>
+  <button id="replay" class="quiet">Nochmal spielen</button>
+</section>
+<noscript>Für dieses Spiel muss JavaScript eingeschaltet sein.</noscript>
+<script src="config.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
